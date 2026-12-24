@@ -60,7 +60,7 @@ export async function generateAiBallCommentary(ball, sb) {
     'You are a crisp T20 cricket commentator. Write EXACTLY ONE lively sentence (max 22 words) describing ONLY the ball JSON provided. Do NOT mention career stats, weather, crowd size, ball speed, shot distances, or any number not present in the JSON. No markdown, no quotes.';
   const userPrompt = `Ball data JSON: ${JSON.stringify(ballFacts)}`;
 
-  const llmRes = await callLlm({ systemPrompt, userPrompt, maxTokens: 60, temperature: 0.4 });
+  const llmRes = await callLlm({ systemPrompt, userPrompt, maxTokens: 90, temperature: 0.4 });
   if (!llmRes) return null;
 
   const cleaned = llmRes.text.replace(/\s+/g, ' ').replace(/^["']|["']$/g, '').trim();

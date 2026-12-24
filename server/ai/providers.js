@@ -12,6 +12,15 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
   try {
     if (config.ai.geminiApiKey) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.ai.geminiModel)}:generateContent?key=${encodeURIComponent(config.ai.geminiApiKey)}`;
+      const generationConfig = {
+        temperature,
+        maxOutputTokens: maxTokens,
+      };
+      // Disable thinking tokens on Gemini 2.5 Flash so short maxOutputTokens aren't consumed
+      // and live commentary / Ask AI stay fast (< 1s).
+      if (/^gemini-2\.5-flash/i.test(config.ai.geminiModel)) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -19,16 +28,23 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature,
-            maxOutputTokens: maxTokens,
-          },
+          generationConfig,
         }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        console.warn(`[ai:gemini] HTTP ${res.status} for model ${config.ai.geminiModel}`);
+        return null;
+      }
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      return text ? { text, provider: `gemini:${config.ai.geminiModel}` } : null;
+      const text = data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || '')
+        .join('')
+        .trim();
+      if (!text) {
+        console.warn(`[ai:gemini] Empty response (finishReason=${data?.candidates?.[0]?.finishReason || 'unknown'})`);
+        return null;
+      }
+      return { text, provider: `gemini:${config.ai.geminiModel}` };
     }
 
     if (config.ai.groqApiKey) {
@@ -80,7 +96,12 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
     }
 
     return null;
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      console.warn(`[ai] Request timed out after ${config.ai.timeoutMs}ms`);
+    } else if (err?.message) {
+      console.warn(`[ai] Request error: ${err.message}`);
+    }
     return null;
   } finally {
     clearTimeout(timeout);
