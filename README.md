@@ -9,19 +9,19 @@
 
 | Requirement | Status | Details |
 | --- | --- | --- |
-| **M1** Auth & roles | ✅ Done | `scrypt` salted password hashing, HS256 JWT Bearer auth, signup forces `role: "fan"`, server-enforced `requireAdmin` on `POST /api/matches/:id/simulate` |
-| **M2** Live feed & scorecard | ✅ Done | Strictly increasing `seq` persisted per ball, accurate legal-ball overs (`0.1`..`0.6`→`1.0`, wides/no-balls excluded), CRR, target, RRR, striker rotation, bowling rotation, extras, FoW |
-| **M3** Realtime & replay | ✅ Done | Native `ws` hub at `/ws?matchId=<id>&since=<seq>`, single-pass JSON serialization for 50+ concurrent clients (< 10 ms), **zero-gap replay-before-live buffer** preventing drops & duplicates |
-| **M4** Predictions & leaderboard | ✅ Done | `0-5`, `6-10`, `11+` buckets, locked (`409`) as soon as over begins, DB `UNIQUE` constraint blocks double predictions (`409`), scored `10` exact / `3` adjacent / `0` otherwise, live WS leaderboard |
-| **M5** Fan chat | ✅ Done | Realtime chat per match, **5 messages / 10 seconds** sliding-window limiter (`429`), hybrid rule + LLM moderation returning **HTTP 422** on abusive text (English + Hindi/Tamil transliterations) |
-| **M6a** AI ball commentary | ✅ Done | Ball broadcasts **immediately**; async `setImmediate` LLM commentary updates in place with ball-data-only numeric guardrail (never blocks live feed!) |
-| **M6b** Grounded "Ask the match" | ✅ Done | Answers strictly from computed `MatchFacts` JSON, post-generation **numeric verification guardrail** blocks invented numbers, refuses out-of-scope questions honestly |
-| **M7** Product quality | ✅ Done | Responsive mobile-first dark broadcast UI, loading skeletons, empty states, retryable error states, keyboard Arrow-key tab nav, skip link, `aria-live`, Escape-closable modals |
-| **G1** Redis pub/sub scaling | ✅ Done | `ioredis` pub/sub fan-out + distributed simulator lock (`SET NX PX`) + shared Redis `ZSET` rate limiter + `docker-compose.yml` running 2 Node instances behind Nginx |
-| **G2** AI innings summary | ✅ Done | Automatically saves & broadcasts 3 grounded highlights when innings 1 or innings 2 completes |
-| **Bonus 1** Wicket push notifications | ✅ Done | VAPID Web Push (`/api/push/*`) + Service Worker `push` handler + browser toast fallback |
-| **Bonus 2** Offline PWA scorecard | ✅ Done | `manifest.webmanifest`, `sw.js` shell/API caching, `localStorage` latest snapshot fallback with offline banner |
-| **Bonus 3** Voice "Ask the match" | ✅ Done | Web Speech API (`en-IN`) mic input + optional spoken TTS readout (`speechSynthesis`) |
+| **M1** Auth & roles | Done | `scrypt` salted password hashing, HS256 JWT Bearer auth, signup forces `role: "fan"`, server-enforced `requireAdmin` on `POST /api/matches/:id/simulate` |
+| **M2** Live feed & scorecard | Done | Strictly increasing `seq` persisted per ball, accurate legal-ball overs (`0.1`..`0.6`→`1.0`, wides/no-balls excluded), CRR, target, RRR, striker rotation, bowling rotation, extras, FoW |
+| **M3** Realtime & replay | Done | Native `ws` hub at `/ws?matchId=<id>&since=<seq>`, single-pass JSON serialization for 50+ concurrent clients (< 10 ms), **zero-gap replay-before-live buffer** preventing drops & duplicates |
+| **M4** Predictions & leaderboard | Done | `0-5`, `6-10`, `11+` buckets, locked (`409`) as soon as over begins, DB `UNIQUE` constraint blocks double predictions (`409`), scored `10` exact / `3` adjacent / `0` otherwise, live WS leaderboard |
+| **M5** Fan chat | Done | Realtime chat per match, **5 messages / 10 seconds** sliding-window limiter (`429`), hybrid rule + LLM moderation returning **HTTP 422** on abusive text (English + Hindi/Tamil transliterations) |
+| **M6a** AI ball commentary | Done | Ball broadcasts **immediately**; async `setImmediate` LLM commentary updates in place with ball-data-only numeric guardrail (never blocks live feed!) |
+| **M6b** Grounded "Ask the match" | Done | Answers strictly from computed `MatchFacts` JSON, post-generation **numeric verification guardrail** blocks invented numbers, refuses out-of-scope questions honestly |
+| **M7** Product quality | Done | Responsive mobile-first dark broadcast UI, loading skeletons, empty states, retryable error states, keyboard Arrow-key tab nav, skip link, `aria-live`, Escape-closable modals |
+| **G1** Redis pub/sub scaling | Done | `ioredis` pub/sub fan-out + distributed simulator lock (`SET NX PX`) + shared Redis `ZSET` rate limiter + `docker-compose.yml` running 2 Node instances behind Nginx |
+| **G2** AI innings summary | Done | Automatically saves & broadcasts 3 grounded highlights when innings 1 or innings 2 completes |
+| **Bonus 1** Wicket push notifications | Done | VAPID Web Push (`/api/push/*`) + Service Worker `push` handler + browser toast fallback |
+| **Bonus 2** Offline PWA scorecard | Done | `manifest.webmanifest`, `sw.js` shell/API caching, `localStorage` latest snapshot fallback with offline banner |
+| **Bonus 3** Voice "Ask the match" | Done | Web Speech API (`en-IN`) mic input + optional spoken TTS readout (`speechSynthesis`) |
 
 ---
 
