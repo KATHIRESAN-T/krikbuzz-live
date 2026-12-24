@@ -1,0 +1,38 @@
+# Render Blueprint for one-click deployment (persistent WebSockets + Docker Node 24)
+# Pair with a free Neon/Supabase Postgres URL (DATABASE_URL) & optional Upstash Redis URL (REDIS_URL)
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: INSTANCE_ID
+        value: render-1
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AUTO_SIMULATE
+        value: "true"
+      - key: SIM_INTERVAL_MS
+        value: "2500"
+      - key: DEMO_OVERS_PER_INNINGS
+        value: "5"
+      - key: DEMO_BREAK_MS
+        value: "6000"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
