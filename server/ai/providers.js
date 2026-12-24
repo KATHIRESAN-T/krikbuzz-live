@@ -1,8 +1,88 @@
 import { config } from '../config.js';
 
+let activeGeminiModel = config.ai.geminiModel;
+let geminiModelDiscoveryPromise = null;
+let geminiCooldownUntil = 0;
+let disableThinkingConfig = false;
+
+/**
+ * Dynamically discovers a live, generateContent-capable Flash/Flash-Lite model
+ * when the configured model returns HTTP 404 (handles deprecated model names automatically).
+ */
+async function discoverLiveGeminiModel() {
+  if (geminiModelDiscoveryPromise) return geminiModelDiscoveryPromise;
+  geminiModelDiscoveryPromise = (async () => {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(config.ai.geminiApiKey)}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        console.warn(`[ai:gemini] models.list returned HTTP ${res.status}`);
+        return null;
+      }
+      const data = await res.json();
+      const candidates = (data.models || [])
+        .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map((m) => String(m.name || '').replace(/^models\//, ''))
+        .filter((name) => name && !/embedding|imagen|veo|tts|audio|live|computer-use|robotics|deep-research|2\.5-flash/i.test(name));
+
+      const preferredOrder = [
+        /^gemini-3\.\d+-flash-lite$/i,
+        /^gemini-3\.\d+-flash$/i,
+        /^gemini-2\.\d+-flash-lite$/i,
+        /^gemini-.*flash-lite/i,
+        /^gemini-.*flash/i,
+      ];
+
+      let picked = null;
+      for (const rx of preferredOrder) {
+        const matches = candidates.filter((c) => rx.test(c)).sort().reverse();
+        if (matches.length > 0) {
+          picked = matches[0];
+          break;
+        }
+      }
+      if (!picked && candidates.length > 0) picked = candidates[0];
+
+      if (picked && picked !== activeGeminiModel) {
+        console.log(`[ai:gemini] Auto-switched from unavailable "${activeGeminiModel}" to live model "${picked}"`);
+        activeGeminiModel = picked;
+      }
+      return picked;
+    } catch (err) {
+      console.warn(`[ai:gemini] models.list error: ${err?.message || 'unknown'}`);
+      return null;
+    } finally {
+      geminiModelDiscoveryPromise = null;
+    }
+  })();
+  return geminiModelDiscoveryPromise;
+}
+
+async function callGeminiOnce(model, { systemPrompt, userPrompt, maxTokens, temperature, signal }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.ai.geminiApiKey)}`;
+  const generationConfig = {
+    temperature,
+    maxOutputTokens: maxTokens,
+  };
+  if (!disableThinkingConfig && /gemini-2\.5-flash/i.test(model)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig,
+    }),
+  });
+  return res;
+}
+
 /**
  * Unified lightweight LLM caller using native fetch().
- * Supports Gemini, Groq, and OpenRouter with strict timeouts.
+ * Supports Gemini (with auto-discovery fallback on 404 + 429 cooldown), Groq, and OpenRouter.
  * Returns { text, provider } or null if no provider is configured or the call fails.
  */
 export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, temperature = 0.2 }) {
@@ -10,31 +90,51 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
   const timeout = setTimeout(() => controller.abort(), config.ai.timeoutMs);
 
   try {
-    if (config.ai.geminiApiKey) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.ai.geminiModel)}:generateContent?key=${encodeURIComponent(config.ai.geminiApiKey)}`;
-      const generationConfig = {
+    if (config.ai.geminiApiKey && Date.now() >= geminiCooldownUntil) {
+      let res = await callGeminiOnce(activeGeminiModel, {
+        systemPrompt,
+        userPrompt,
+        maxTokens,
         temperature,
-        maxOutputTokens: maxTokens,
-      };
-      // Disable thinking tokens on Gemini 2.5 Flash so short maxOutputTokens aren't consumed
-      // and live commentary / Ask AI stay fast (< 1s).
-      if (/^gemini-2\.5-flash/i.test(config.ai.geminiModel)) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig,
-        }),
       });
-      if (!res.ok) {
-        console.warn(`[ai:gemini] HTTP ${res.status} for model ${config.ai.geminiModel}`);
+
+      // Auto-heal deprecated/retired model names via models.list once
+      if (res.status === 404) {
+        console.warn(`[ai:gemini] HTTP 404 for model ${activeGeminiModel} — discovering live model...`);
+        const discovered = await discoverLiveGeminiModel();
+        if (discovered) {
+          res = await callGeminiOnce(discovered, {
+            systemPrompt,
+            userPrompt,
+            maxTokens,
+            temperature,
+            signal: controller.signal,
+          });
+        }
+      } else if (res.status === 400 && !disableThinkingConfig && /gemini-2\.5-flash/i.test(activeGeminiModel)) {
+        disableThinkingConfig = true;
+        res = await callGeminiOnce(activeGeminiModel, {
+          systemPrompt,
+          userPrompt,
+          maxTokens,
+          temperature,
+          signal: controller.signal,
+        });
+      }
+
+      if (res.status === 429) {
+        geminiCooldownUntil = Date.now() + 30_000;
+        console.warn(`[ai:gemini] HTTP 429 rate-limited on ${activeGeminiModel}; cooling down 30s (fallback active)`);
         return null;
       }
+
+      if (!res.ok) {
+        console.warn(`[ai:gemini] HTTP ${res.status} for model ${activeGeminiModel}`);
+        geminiCooldownUntil = Date.now() + (res.status === 404 ? 60_000 : 10_000);
+        return null;
+      }
+
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts
         ?.map((p) => p.text || '')
@@ -44,7 +144,7 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
         console.warn(`[ai:gemini] Empty response (finishReason=${data?.candidates?.[0]?.finishReason || 'unknown'})`);
         return null;
       }
-      return { text, provider: `gemini:${config.ai.geminiModel}` };
+      return { text, provider: `gemini:${activeGeminiModel}` };
     }
 
     if (config.ai.groqApiKey) {
@@ -65,7 +165,10 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
           max_tokens: maxTokens,
         }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        console.warn(`[ai:groq] HTTP ${res.status}`);
+        return null;
+      }
       const data = await res.json();
       const text = data?.choices?.[0]?.message?.content?.trim();
       return text ? { text, provider: `groq:${config.ai.groqModel}` } : null;
@@ -89,7 +192,10 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
           max_tokens: maxTokens,
         }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        console.warn(`[ai:openrouter] HTTP ${res.status}`);
+        return null;
+      }
       const data = await res.json();
       const text = data?.choices?.[0]?.message?.content?.trim();
       return text ? { text, provider: `openrouter:${config.ai.openRouterModel}` } : null;
@@ -106,6 +212,10 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export function getActiveRuntimeGeminiModel() {
+  return activeGeminiModel;
 }
 
 export function hasLlmConfigured() {

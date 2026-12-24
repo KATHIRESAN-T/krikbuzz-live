@@ -49,7 +49,7 @@ export const config = {
 
   ai: {
     geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
-    geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     groqApiKey: (process.env.GROQ_API_KEY || '').trim(),
     groqModel: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
     openRouterApiKey: (process.env.OPENROUTER_API_KEY || '').trim(),
