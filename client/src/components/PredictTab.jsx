@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Lock, Target, Trophy } from 'lucide-react';
+import { Lock, Trophy } from 'lucide-react';
 
 const BUCKETS = [
-  { id: '0-5', label: '0–5', desc: 'Quiet over' },
-  { id: '6-10', label: '6–10', desc: 'Steady over' },
-  { id: '11+', label: '11+', desc: 'Big over!' },
+  { id: '0-5', label: '0–5', desc: 'Tight over', cls: 'b-low' },
+  { id: '6-10', label: '6–10', desc: 'Steady flow', cls: 'b-mid' },
+  { id: '11+', label: '11+', desc: 'Big over', cls: 'b-high' },
 ];
 
 export function PredictTab({
@@ -49,7 +49,7 @@ export function PredictTab({
       });
       setFeedback({
         type: 'success',
-        text: `Locked in "${bucketId}" for Innings ${targetOver.innings}, Over ${targetOver.over}!`,
+        text: `Call locked: ${bucketId} runs in Innings ${targetOver.innings}, Over ${targetOver.over}.`,
       });
     } catch (err) {
       setFeedback({
@@ -65,21 +65,18 @@ export function PredictTab({
     <div className="split-grid">
       <div className="card card-pad">
         <div className="section-header">
-          <h2 className="section-title">
-            <Target size={16} color="#34d399" aria-hidden="true" />
-            Predict the Next Over
-          </h2>
-          <span className="seq-tag">10 exact · 3 adjacent</span>
+          <h2 className="section-title">Over Predictions</h2>
+          <span className="meta-chip gold">10 exact · 3 adjacent</span>
         </div>
 
         {targetOver ? (
           <>
             <p className="muted" style={{ marginTop: 0 }}>
-              Open now:{' '}
-              <strong style={{ color: 'var(--text-primary)' }}>
+              Now open:{' '}
+              <strong style={{ color: 'var(--ink)' }}>
                 Innings {targetOver.innings}, Over {targetOver.over}
-              </strong>{' '}
-              (locks automatically when the first ball of Over {targetOver.over} is bowled — one prediction per fan).
+              </strong>
+              . Picks lock the moment ball 1 of Over {targetOver.over} is bowled.
             </p>
 
             <div className="bucket-grid" role="group" aria-label="Choose predicted runs bucket">
@@ -89,12 +86,12 @@ export function PredictTab({
                   <button
                     key={b.id}
                     type="button"
-                    className={`bucket-btn ${isMine || selectedBucket === b.id ? 'selected' : ''}`}
+                    className={`bucket-btn ${b.cls} ${isMine || selectedBucket === b.id ? 'selected' : ''}`}
                     disabled={submitting || Boolean(alreadyPredicted)}
                     onClick={() => handlePredict(b.id)}
                   >
                     <span className="bucket-val tabular">{b.label}</span>
-                    <span className="bucket-sub">{isMine ? 'Your pick ✓' : b.desc}</span>
+                    <span className="bucket-sub">{isMine ? 'Locked in ✓' : b.desc}</span>
                   </button>
                 );
               })}
@@ -102,15 +99,15 @@ export function PredictTab({
 
             {!user && (
               <button type="button" className="btn btn-primary" onClick={onOpenAuth}>
-                Sign in to lock your prediction
+                Sign in to lock your pick
               </button>
             )}
 
             {alreadyPredicted && (
               <div className="banner replay" role="status">
                 <span>
-                  <Lock size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                  You picked <strong>{alreadyPredicted.bucket}</strong> for Inn {targetOver.innings}, Over {targetOver.over}. Scores automatically when the over ends!
+                  <Lock size={13} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+                  Locked <strong>{alreadyPredicted.bucket}</strong> for Inn {targetOver.innings}, Over {targetOver.over}. Scores update right after the over.
                 </span>
               </div>
             )}
@@ -118,8 +115,8 @@ export function PredictTab({
         ) : (
           <div className="banner offline" role="status">
             <span>
-              <Lock size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-              Final over in progress or match ended. Predictions reopen automatically for the next cycle!
+              <Lock size={13} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+              Final over underway — predictions reopen when the next match starts.
             </span>
           </div>
         )}
@@ -130,11 +127,13 @@ export function PredictTab({
           </div>
         )}
 
-        <h3 style={{ margin: '18px 0 8px', fontSize: '0.86rem' }}>Your Predictions</h3>
+        <h3 style={{ margin: '20px 0 8px', fontSize: '0.84rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-dim)' }}>
+          Your Picks
+        </h3>
         {!user ? (
-          <div className="muted">Sign in to track your predictions and earn leaderboard points.</div>
+          <div className="muted">Sign in to track your picks and climb the standings.</div>
         ) : myPredictions.length === 0 ? (
-          <div className="muted">No predictions yet. Pick a bucket above before the next over starts!</div>
+          <div className="muted">No picks yet. Select a runs range above before the next over starts.</div>
         ) : (
           <div className="pred-history">
             {myPredictions.slice(0, 10).map((p) => (
@@ -144,17 +143,17 @@ export function PredictTab({
                     Inn {p.innings} · Ov {p.over}
                   </strong>{' '}
                   <span className="muted">
-                    (C{p.cycle}) · Pick: <strong>{p.bucket}</strong>
+                    (M{p.cycle}) · Picked <strong>{p.bucket}</strong>
                     {p.actualRuns !== null && (
                       <>
                         {' '}
-                        → Actual: <strong>{p.actualRuns}</strong> ({p.actualBucket})
+                        → <strong>{p.actualRuns}</strong> ({p.actualBucket})
                       </>
                     )}
                   </span>
                 </div>
                 <span className={`pts-pill ${p.status === 'pending' ? 'pending' : `p${p.points}`}`}>
-                  {p.status === 'pending' ? 'Pending' : `+${p.points} pts`}
+                  {p.status === 'pending' ? 'Live' : `+${p.points}`}
                 </span>
               </div>
             ))}
@@ -168,12 +167,14 @@ export function PredictTab({
             <Trophy size={16} color="#fbbf24" aria-hidden="true" />
             Leaderboard
           </h2>
-          <span className="muted tabular">{leaderboard.length} fans</span>
+          <span className="mono muted tabular" style={{ fontSize: '0.72rem' }}>
+            {leaderboard.length} fans
+          </span>
         </div>
 
         {leaderboard.length === 0 ? (
           <div className="empty-state">
-            Scores will appear here as soon as predicted overs finish.
+            Standings light up as soon as predicted overs finish.
           </div>
         ) : (
           <table className="lb-table">
@@ -189,14 +190,14 @@ export function PredictTab({
             <tbody>
               {leaderboard.map((row) => (
                 <tr key={row.userId} className={user?.id === row.userId ? 'is-me' : ''}>
-                  <td className="tabular">{row.rank}</td>
+                  <td className="mono tabular">{row.rank}</td>
                   <td>
                     {row.name}
                     {user?.id === row.userId && <span className="muted"> (you)</span>}
                   </td>
                   <td className="tabular" style={{ textAlign: 'right' }}>{row.exactHits}</td>
                   <td className="tabular" style={{ textAlign: 'right' }}>{row.closeHits}</td>
-                  <td className="tabular" style={{ textAlign: 'right', fontWeight: 800, color: 'var(--emerald-bright)' }}>
+                  <td className="lb-pts tabular" style={{ textAlign: 'right' }}>
                     {row.points}
                   </td>
                 </tr>

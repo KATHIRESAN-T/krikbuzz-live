@@ -1,4 +1,4 @@
-import { Sparkles, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { getBadgeClass } from './Scoreboard.jsx';
 
 function formatBallBadge(ball) {
@@ -17,20 +17,17 @@ export function CommentaryTab({ balls, summaries, leaderboard }) {
     <div className="split-grid">
       <div className="card card-pad">
         <div className="section-header">
-          <h2 className="section-title">
-            <Sparkles size={16} color="#38bdf8" aria-hidden="true" />
-            Ball-by-Ball Commentary
-          </h2>
-          <span className="muted tabular">{ordered.length} balls</span>
+          <h2 className="section-title">Ball-by-Ball</h2>
+          <span className="muted mono tabular" style={{ fontSize: '0.72rem' }}>
+            {ordered.length} deliveries
+          </span>
         </div>
 
         {summaries.map((sum) => (
-          <article key={`${sum.innings}-${sum.createdAt}`} className="summary-card" aria-label={`Innings ${sum.innings} AI summary`}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span className="ai-chip">
-                <Sparkles size={10} /> Innings {sum.innings} Summary · 3 Highlights
-              </span>
-              <span className="tabular muted" style={{ fontSize: '0.75rem' }}>
+          <article key={`${sum.innings}-${sum.createdAt}`} className="summary-card" aria-label={`Innings ${sum.innings} summary`}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <span className="meta-chip gold">Innings {sum.innings} Recap · 3 Highlights</span>
+              <span className="mono muted tabular" style={{ fontSize: '0.72rem' }}>
                 {sum.teamShort} {sum.score} ({sum.overs})
               </span>
             </div>
@@ -45,7 +42,7 @@ export function CommentaryTab({ balls, summaries, leaderboard }) {
 
         {ordered.length === 0 ? (
           <div className="empty-state">
-            No deliveries recorded yet for this cycle. The live ball feed will update here in real time.
+            First ball coming right up — commentary updates live as deliveries come in.
           </div>
         ) : (
           <div className="ball-list" role="feed" aria-label="Ball by ball updates">
@@ -66,21 +63,13 @@ export function CommentaryTab({ balls, summaries, leaderboard }) {
                   </div>
                   <div>
                     <div className="ball-meta-row">
-                      <span className="seq-tag">#{ball.seq}</span>
-                      <span className="muted" style={{ fontSize: '0.72rem' }}>
-                        Inn {ball.innings}
-                      </span>
-                      {ball.aiGenerated ? (
-                        <span className="ai-chip">
-                          <Sparkles size={9} /> AI commentary
-                        </span>
-                      ) : (
-                        <span className="muted" style={{ fontSize: '0.7rem' }}>Live data</span>
+                      <span className="meta-chip">Inn {ball.innings}</span>
+                      <span className="mono muted" style={{ fontSize: '0.66rem' }}>#{ball.seq}</span>
+                      {ball.aiGenerated && (
+                        <span className="meta-chip ai">AI</span>
                       )}
                       {ball.replayed && (
-                        <span className="ai-chip" style={{ background: 'rgba(245,158,11,0.16)', color: '#fbbf24', borderColor: 'rgba(245,158,11,0.35)' }}>
-                          Replayed
-                        </span>
+                        <span className="meta-chip gold">Caught up</span>
                       )}
                     </div>
                     <p className="ball-text">{ball.commentary}</p>
@@ -96,13 +85,13 @@ export function CommentaryTab({ balls, summaries, leaderboard }) {
         <div className="section-header">
           <h2 className="section-title">
             <Trophy size={16} color="#fbbf24" aria-hidden="true" />
-            Live Leaders
+            Top Predictors
           </h2>
-          <span className="muted" style={{ fontSize: '0.74rem' }}>10 exact · 3 next</span>
+          <span className="mono muted" style={{ fontSize: '0.66rem' }}>10 / 3 PTS</span>
         </div>
         {leaderboard.length === 0 ? (
           <div className="empty-state" style={{ padding: '18px 8px' }}>
-            Be the first fan on the board — open the <strong>Predict</strong> tab before the next over starts!
+            No scores yet — call the next over in <strong>Predict</strong> to claim #1.
           </div>
         ) : (
           <table className="lb-table">
@@ -116,9 +105,9 @@ export function CommentaryTab({ balls, summaries, leaderboard }) {
             <tbody>
               {leaderboard.slice(0, 6).map((row) => (
                 <tr key={row.userId}>
-                  <td className="tabular">{row.rank}</td>
+                  <td className="mono tabular">{row.rank}</td>
                   <td>{row.name}</td>
-                  <td className="tabular" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--emerald-bright)' }}>
+                  <td className="lb-pts tabular" style={{ textAlign: 'right' }}>
                     {row.points}
                   </td>
                 </tr>

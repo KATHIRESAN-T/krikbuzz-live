@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, ShieldAlert } from 'lucide-react';
+import { Send, ShieldAlert } from 'lucide-react';
 
 export function ChatTab({ messages, user, onSendChat, onOpenAuth }) {
   const [text, setText] = useState('');
@@ -42,28 +42,25 @@ export function ChatTab({ messages, user, onSendChat, onOpenAuth }) {
   return (
     <section className="card card-pad" aria-label="Realtime fan chat">
       <div className="section-header">
-        <h2 className="section-title">
-          <MessageSquare size={16} color="#34d399" aria-hidden="true" />
-          Live Fan Chat
-        </h2>
-        <span className="muted tabular" style={{ fontSize: '0.74rem' }}>
-          Rate limit: 5 / 10s · AI moderated ({remaining} left)
+        <h2 className="section-title">Stand Chat</h2>
+        <span className="mono muted tabular" style={{ fontSize: '0.68rem' }}>
+          5 / 10s · {remaining} left · Moderated
         </span>
       </div>
 
       <div className="chat-window" role="log" aria-live="polite" aria-label="Fan chat messages">
         {messages.length === 0 ? (
           <div className="empty-state" style={{ margin: 'auto' }}>
-            Quiet in the stands! Cheer your team or drop a prediction take.
+            Quiet in the stands right now — drop the first cheer or bold take.
           </div>
         ) : (
           messages.map((m) => (
             <div key={m.id} className={`chat-msg ${user?.id === m.userId ? 'mine' : ''}`}>
               <div className="chat-msg-head">
-                <strong style={{ color: user?.id === m.userId ? 'var(--emerald-bright)' : 'var(--sky)' }}>
+                <strong style={{ color: user?.id === m.userId ? 'var(--ink)' : 'var(--team-bright)' }}>
                   {m.userName}
                 </strong>
-                <span>
+                <span className="mono" style={{ fontSize: '0.64rem' }}>
                   {m.createdAt
                     ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                     : ''}
@@ -96,13 +93,13 @@ export function ChatTab({ messages, user, onSendChat, onOpenAuth }) {
           className="text-input"
           type="text"
           maxLength={500}
-          placeholder={user ? 'Say something about the match…' : 'Sign in to join fan chat…'}
+          placeholder={user ? 'React to the over…' : 'Sign in to join stand chat…'}
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={sending}
         />
-        <button type="submit" className="btn btn-primary" disabled={sending || (user && !text.trim())}>
-          <Send size={15} aria-hidden="true" />
+        <button type="submit" className="btn btn-team" disabled={sending || (user && !text.trim())}>
+          <Send size={14} aria-hidden="true" />
           <span>{user ? 'Send' : 'Sign in'}</span>
         </button>
       </form>

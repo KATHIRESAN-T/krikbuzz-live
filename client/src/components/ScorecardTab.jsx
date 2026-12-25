@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { BarChart3 } from 'lucide-react';
 
 export function ScorecardTab({ scoreboard }) {
   const [viewInnings, setViewInnings] = useState(scoreboard?.innings || 1);
@@ -18,10 +17,7 @@ export function ScorecardTab({ scoreboard }) {
   return (
     <section className="card card-pad" aria-label="Full match scorecard">
       <div className="section-header" style={{ flexWrap: 'wrap' }}>
-        <h2 className="section-title">
-          <BarChart3 size={16} color="#34d399" aria-hidden="true" />
-          Full Scorecard (Offline-ready)
-        </h2>
+        <h2 className="section-title">Full Scorecard</h2>
         <div className="innings-toggle" role="group" aria-label="Select innings">
           <button
             type="button"
@@ -41,13 +37,13 @@ export function ScorecardTab({ scoreboard }) {
       </div>
 
       {!inn || (inn.batters.length === 0 && inn.bowlers.length === 0) ? (
-        <div className="empty-state">Innings {viewInnings} has not started yet.</div>
+        <div className="empty-state">Innings {viewInnings} hasn&apos;t started yet.</div>
       ) : (
         <>
-          <h3 style={{ margin: '10px 0 4px', fontSize: '0.86rem' }}>
+          <h3 style={{ margin: '10px 0 4px', fontSize: '0.84rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-dim)' }}>
             {inn.battingTeam} Batting ·{' '}
-            <span className="tabular" style={{ color: 'var(--emerald-bright)' }}>
-              {inn.runs}/{inn.wickets} ({inn.overs} ov, RR {Number(inn.runRate || 0).toFixed(2)})
+            <span className="mono tabular" style={{ color: 'var(--ink)' }}>
+              {inn.runs}/{inn.wickets} ({inn.overs} ov · RR {Number(inn.runRate || 0).toFixed(2)})
             </span>
           </h3>
           <div className="table-wrap">
@@ -68,10 +64,10 @@ export function ScorecardTab({ scoreboard }) {
                   <tr key={b.name}>
                     <td style={{ fontWeight: 600 }}>
                       {b.name}
-                      {b.onStrike ? <span className="strike-dot"> *</span> : ''}
+                      {b.onStrike ? <span style={{ color: 'var(--team-bright)' }}> *</span> : ''}
                     </td>
                     <td className="muted" style={{ fontSize: '0.74rem' }}>{b.dismissal}</td>
-                    <td className="num" style={{ fontWeight: 700 }}>{b.runs}</td>
+                    <td className="num" style={{ fontWeight: 700, color: 'var(--ink)' }}>{b.runs}</td>
                     <td className="num">{b.balls}</td>
                     <td className="num">{b.fours}</td>
                     <td className="num">{b.sixes}</td>
@@ -82,11 +78,13 @@ export function ScorecardTab({ scoreboard }) {
             </table>
           </div>
 
-          <div className="muted tabular" style={{ marginTop: 8, fontSize: '0.78rem' }}>
-            Extras: <strong>{inn.extras?.total ?? 0}</strong> (wd {inn.extras?.wides ?? 0}, nb {inn.extras?.noBalls ?? 0}, b {inn.extras?.byes ?? 0}, lb {inn.extras?.legByes ?? 0})
+          <div className="mono muted tabular" style={{ marginTop: 9, fontSize: '0.72rem' }}>
+            EXTRAS: <strong style={{ color: 'var(--ink)' }}>{inn.extras?.total ?? 0}</strong> (wd {inn.extras?.wides ?? 0}, nb {inn.extras?.noBalls ?? 0}, b {inn.extras?.byes ?? 0}, lb {inn.extras?.legByes ?? 0})
           </div>
 
-          <h3 style={{ margin: '18px 0 4px', fontSize: '0.86rem' }}>{inn.bowlingTeam} Bowling</h3>
+          <h3 style={{ margin: '20px 0 4px', fontSize: '0.84rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-dim)' }}>
+            {inn.bowlingTeam} Bowling
+          </h3>
           <div className="table-wrap">
             <table className="sc-table">
               <thead>
@@ -105,7 +103,7 @@ export function ScorecardTab({ scoreboard }) {
                     <td style={{ fontWeight: 600 }}>{bw.name}</td>
                     <td className="num">{bw.overs}</td>
                     <td className="num">{bw.runsConceded}</td>
-                    <td className="num" style={{ fontWeight: 700, color: bw.wickets > 0 ? 'var(--crimson-bright)' : undefined }}>
+                    <td className="num" style={{ fontWeight: 700, color: bw.wickets > 0 ? 'var(--seam-red-bright)' : undefined }}>
                       {bw.wickets}
                     </td>
                     <td className="num">{Number(bw.economy || 0).toFixed(2)}</td>
@@ -118,41 +116,61 @@ export function ScorecardTab({ scoreboard }) {
 
           {(inn.fallOfWickets || []).length > 0 && (
             <div style={{ marginTop: 14, fontSize: '0.78rem' }}>
-              <strong>Fall of wickets: </strong>
-              <span className="muted tabular">
+              <strong style={{ color: 'var(--ink)' }}>Fall of wickets: </strong>
+              <span className="muted mono tabular" style={{ fontSize: '0.72rem' }}>
                 {inn.fallOfWickets.map((f) => `${f.wicket}-${f.runs} (${f.batter}, ${f.overs})`).join(' · ')}
               </span>
             </div>
           )}
 
           {(inn.overSummaries || []).length > 0 && (
-            <div style={{ marginTop: 18 }}>
-              <h3 style={{ margin: '0 0 8px', fontSize: '0.86rem' }}>Runs per Over (Manhattan)</h3>
+            <div style={{ marginTop: 22 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                <h3 style={{ margin: 0, fontSize: '0.84rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-dim)' }}>
+                  Over-by-Over Manhattan
+                </h3>
+                <div style={{ display: 'flex', gap: 10, fontSize: '0.68rem', color: 'var(--ink-muted)' }} className="mono">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 2, background: '#2563EB', display: 'inline-block' }} /> Regular
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 2, background: '#F59E0B', display: 'inline-block' }} /> 11+
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 2, background: '#D93025', display: 'inline-block' }} /> Wicket
+                  </span>
+                </div>
+              </div>
               <svg
-                viewBox={`0 0 ${Math.max(inn.overSummaries.length * 64, 240)} 115`}
+                viewBox={`0 0 ${Math.max(inn.overSummaries.length * 64, 240)} 124`}
                 width="100%"
                 style={{ maxWidth: 480, display: 'block' }}
                 role="img"
                 aria-label="Bar chart showing runs scored per over"
               >
+                {[0.25, 0.5, 0.75, 1].map((g) => (
+                  <line
+                    key={g}
+                    x1="8"
+                    x2={Math.max(inn.overSummaries.length * 64, 240) - 8}
+                    y1={92 - Math.round(g * 74)}
+                    y2={92 - Math.round(g * 74)}
+                    stroke="rgba(245,242,235,0.07)"
+                    strokeDasharray="3 4"
+                  />
+                ))}
                 {inn.overSummaries.map((o, idx) => {
-                  const barH = Math.max(6, Math.round((o.runs / maxOverRuns) * 72));
+                  const barH = Math.max(6, Math.round((o.runs / maxOverRuns) * 74));
                   const x = idx * 62 + 16;
-                  const y = 86 - barH;
+                  const y = 92 - barH;
+                  const fill = o.wickets > 0 ? '#D93025' : o.runs >= 11 ? '#F59E0B' : '#2563EB';
                   return (
                     <g key={o.over}>
-                      <rect
-                        x={x}
-                        y={y}
-                        width="34"
-                        height={barH}
-                        rx="6"
-                        fill={o.wickets > 0 ? '#ef4444' : o.runs >= 11 ? '#f59e0b' : '#10b981'}
-                      />
-                      <text x={x + 17} y={y - 5} textAnchor="middle" fill="#f1f5f9" fontSize="11" fontWeight="700">
+                      <rect x={x} y={y} width="34" height={barH} rx="4" fill={fill} />
+                      <text x={x + 17} y={y - 6} textAnchor="middle" fill="#F5F2EB" fontSize="11" fontWeight="700" fontFamily="Barlow Condensed, sans-serif">
                         {o.runs}
                       </text>
-                      <text x={x + 17} y="104" textAnchor="middle" fill="#94a3b8" fontSize="10">
+                      <text x={x + 17} y="110" textAnchor="middle" fill="#9AA3B2" fontSize="10" fontFamily="JetBrains Mono, monospace">
                         Ov {o.over}
                       </text>
                     </g>

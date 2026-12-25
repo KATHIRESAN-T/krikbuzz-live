@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Shield, WifiOff } from 'lucide-react';
 import { api, cacheSnapshot, getStoredToken, getStoredUser, loadCachedSnapshot, saveAuth } from './api.js';
+import { getThemeVars } from './teamThemes.js';
+import { playMatchSound } from './utils/sfx.js';
 import { useMatchSocket } from './hooks/useMatchSocket.js';
 import { Header } from './components/Header.jsx';
+import { BroadcastTicker } from './components/BroadcastTicker.jsx';
 import { Scoreboard } from './components/Scoreboard.jsx';
 import { CommentaryTab } from './components/CommentaryTab.jsx';
 import { PredictTab } from './components/PredictTab.jsx';
@@ -42,12 +45,26 @@ export default function App() {
 
   const [user, setUser] = useState(() => getStoredUser());
   const [authOpen, setAuthOpen] = useState(false);
-  const [wicketFlash, setWicketFlash] = useState(false);
+  const [eventFx, setEventFx] = useState(null); // { id, kind: 'four' | 'six' | 'wicket' }
+  const [sfxEnabled, setSfxEnabled] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [pushEnabled, setPushEnabled] = useState(false);
   const pushSupported = typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator;
 
   const toastIdRef = useRef(0);
+  const fxTimerRef = useRef(null);
+  const lastCycleRef = useRef(0);
+  const sfxEnabledRef = useRef(false);
+  sfxEnabledRef.current = sfxEnabled;
+
+  const triggerEventFx = useCallback((kind) => {
+    clearTimeout(fxTimerRef.current);
+    setEventFx({ id: Date.now(), kind });
+    fxTimerRef.current = setTimeout(() => setEventFx(null), 2200);
+    if (sfxEnabledRef.current) {
+      playMatchSound(kind);
+    }
+  }, []);
   const pushToast = useCallback((text, type = 'info') => {
     const id = ++toastIdRef.current;
     setToasts((prev) => [...prev.slice(-3), { id, text, type }]);
@@ -69,10 +86,12 @@ export default function App() {
   // Load initial snapshot for selected match (with offline localStorage fallback!)
   const loadMatch = useCallback(
     async (matchId) => {
+      lastCycleRef.current = 0;
       setLoadingMatch(true);
       setLoadError('');
       try {
         const snap = await api.getMatch(matchId);
+        lastCycleRef.current = Number(snap.scoreboard?.cycle || 0);
         setScoreboard(snap.scoreboard);
         setBalls(snap.recentBalls || []);
         setLeaderboard(snap.leaderboard || []);
@@ -160,7 +179,10 @@ export default function App() {
 
   // Realtime WebSocket handlers
   const handleSnapshot = useCallback((msg) => {
-    if (msg.scoreboard) setScoreboard(msg.scoreboard);
+    if (msg.scoreboard) {
+      lastCycleRef.current = Number(msg.scoreboard.cycle || 0);
+      setScoreboard(msg.scoreboard);
+    }
     if (Array.isArray(msg.recentBalls)) setBalls(msg.recentBalls);
     if (Array.isArray(msg.leaderboard)) setLeaderboard(msg.leaderboard);
     if (Array.isArray(msg.chat)) setChat(msg.chat);
@@ -173,13 +195,18 @@ export default function App() {
   const handleBall = useCallback(
     (ball, meta = {}) => {
       setUsingOfflineCache(false);
+      const isNewCycle = lastCycleRef.current > 0 && ball.cycle > lastCycleRef.current;
+      if (ball.cycle > lastCycleRef.current) {
+        lastCycleRef.current = ball.cycle;
+      }
       setBalls((prev) => {
         if (prev.some((b) => b.seq === ball.seq)) return prev;
-        // Clear old cycle balls when match loops to a new cycle
-        const isNewCycle = prev.length > 0 && ball.cycle > prev[prev.length - 1].cycle;
         const base = isNewCycle ? [] : prev;
         return [...base, { ...ball, replayed: Boolean(meta.replayed) }].slice(-60);
       });
+      if (isNewCycle) {
+        setSummaries([]);
+      }
 
       if (ball.scoreboard) {
         setScoreboard((prev) => {
@@ -210,27 +237,34 @@ export default function App() {
         ),
       );
 
-      // Visual & notification alert on wicket (only for live wickets, not old replay)
-      if (ball.isWicket && !meta.replayed) {
-        setWicketFlash(true);
-        setTimeout(() => setWicketFlash(false), 900);
-        pushToast(
-          `WICKET! ${ball.dismissedBatter || ball.batter} out (${ball.wicketType || 'caught'}) b ${ball.bowler}`,
-          'wicket',
-        );
-        if (pushEnabled && pushSupported && Notification.permission === 'granted' && document.hidden) {
-          try {
-            new Notification('WICKET on Krikbuzz Live!', {
-              body: `${ball.dismissedBatter || ball.batter} out b ${ball.bowler}`,
-              icon: '/icon.svg',
-            });
-          } catch {
-            // ignore
+      // Kinetic broadcast FX + optional sound + notification on live W / 6 / 4
+      if (!meta.replayed) {
+        if (ball.isWicket) {
+          triggerEventFx('wicket');
+          pushToast(
+            `WICKET! ${ball.dismissedBatter || ball.batter} out (${ball.wicketType || 'caught'}) b ${ball.bowler}`,
+            'wicket',
+          );
+          if (pushEnabled && pushSupported && Notification.permission === 'granted' && document.hidden) {
+            try {
+              new Notification('WICKET on Krikbuzz Live!', {
+                body: `${ball.dismissedBatter || ball.batter} out b ${ball.bowler}`,
+                icon: '/icon.svg',
+              });
+            } catch {
+              // ignore
+            }
           }
+        } else if (ball.batterRuns === 6) {
+          triggerEventFx('six');
+          pushToast(`SIX! ${ball.batter} clears the ropes off ${ball.bowler}!`, 'six');
+        } else if (ball.batterRuns === 4) {
+          triggerEventFx('four');
+          pushToast(`FOUR! ${ball.batter} finds the boundary.`, 'four');
         }
       }
     },
-    [activeMatchId, pushEnabled, pushSupported, pushToast],
+    [activeMatchId, pushEnabled, pushSupported, pushToast, triggerEventFx],
   );
 
   const handleCommentary = useCallback((msg) => {
@@ -276,10 +310,11 @@ export default function App() {
   }, [pushToast]);
 
   const handleReset = useCallback((msg) => {
+    if (msg.cycle) lastCycleRef.current = Number(msg.cycle);
     if (msg.scoreboard) setScoreboard(msg.scoreboard);
     setBalls([]);
     setSummaries([]);
-    pushToast(`New match cycle (${msg.cycle}) started — seq stays monotonic at #${msg.lastSeq}`, 'info');
+    pushToast(`New match (#${msg.cycle}) underway — sync stays monotonic at #${msg.lastSeq}`, 'info');
   }, [pushToast]);
 
   const handleSimStatus = useCallback((msg) => {
@@ -395,18 +430,38 @@ export default function App() {
     }
   };
 
+  const themeVars = getThemeVars(scoreboard?.battingShort);
+  const latestBall = balls.length > 0 ? balls[balls.length - 1] : null;
+
+  const handleToggleSfx = () => {
+    setSfxEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        playMatchSound('four');
+        pushToast('Stadium sound effects ON (4 / 6 / W)', 'success');
+      } else {
+        pushToast('Sound effects muted.', 'info');
+      }
+      return next;
+    });
+  };
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={themeVars}>
       <Header
         status={usingOfflineCache ? 'offline' : wsStatus}
         lastSeq={lastSeq}
         user={user}
         pushEnabled={pushEnabled}
         pushSupported={pushSupported}
+        sfxEnabled={sfxEnabled}
+        onToggleSfx={handleToggleSfx}
         onTogglePush={handleTogglePush}
         onOpenAuth={() => setAuthOpen(true)}
         onLogout={handleLogout}
       />
+
+      <BroadcastTicker scoreboard={scoreboard} lastBall={latestBall} />
 
       <div className="toast-stack" aria-live="assertive" aria-atomic="true">
         {toasts.map((t) => (
@@ -465,7 +520,7 @@ export default function App() {
         <Scoreboard
           scoreboard={loadingMatch && !scoreboard ? null : scoreboard}
           lastSeq={lastSeq}
-          wicketFlash={wicketFlash}
+          eventFx={eventFx}
           isPaused={isPaused}
         />
 
@@ -525,8 +580,8 @@ export default function App() {
         </div>
 
         <footer className="site-footer">
-          Krikbuzz Live · Realtime WebSocket Hub with zero-gap seq replay · Grounded AI Commentary &amp; Q&amp;A · Offline PWA
-          {instanceId ? ` · Node ${instanceId}` : ''}
+          Krikbuzz Live · Match Centre · Live scores, over predictions &amp; verified stats
+          {instanceId ? ` · ${instanceId}` : ''}
         </footer>
       </main>
 

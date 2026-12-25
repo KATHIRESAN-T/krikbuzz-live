@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Mic, MicOff, Send, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 
 const QUICK_PROMPTS = [
   'Who is the top scorer?',
   'Who took the most wickets?',
-  'What is the current run rate and target?',
+  'Current run rate & target?',
   'How many sixes and fours?',
-  'What happened on the last ball?',
+  'What happened last ball?',
   'What is the weather at the stadium?',
 ];
 
@@ -66,7 +66,7 @@ export function AskTab({ onAskMatch }) {
   const toggleVoice = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setVoiceNote('Voice input is not supported in this browser — try Chrome or Edge, or type your question.');
+      setVoiceNote('Voice input is not supported in this browser — try Chrome or Edge, or type below.');
       return;
     }
 
@@ -83,7 +83,7 @@ export function AskTab({ onAskMatch }) {
       rec.maxAlternatives = 1;
       recognitionRef.current = rec;
       setListening(true);
-      setVoiceNote('Listening… ask your cricket question!');
+      setVoiceNote('Listening… ask anything about this match.');
 
       rec.onresult = (event) => {
         const transcript = event.results?.[0]?.[0]?.transcript || '';
@@ -95,7 +95,7 @@ export function AskTab({ onAskMatch }) {
       };
       rec.onerror = () => {
         setListening(false);
-        setVoiceNote('Could not capture audio. Please check microphone permission.');
+        setVoiceNote('Could not capture audio. Check microphone permission.');
       };
       rec.onend = () => {
         setListening(false);
@@ -108,29 +108,26 @@ export function AskTab({ onAskMatch }) {
   };
 
   return (
-    <section className="card card-pad" aria-label="Ask the match AI analyst">
+    <section className="card card-pad" aria-label="Ask the match stats desk">
       <div className="section-header">
-        <h2 className="section-title">
-          <Sparkles size={16} color="#38bdf8" aria-hidden="true" />
-          Ask the Match (Grounded AI + Voice)
-        </h2>
+        <h2 className="section-title">Ask the Match</h2>
         <button
           type="button"
           className={`icon-btn ${ttsEnabled ? 'active' : ''}`}
           onClick={() => setTtsEnabled((v) => !v)}
-          aria-label={ttsEnabled ? 'Mute spoken answers' : 'Read AI answers aloud'}
+          aria-label={ttsEnabled ? 'Mute spoken answers' : 'Read answers aloud'}
           aria-pressed={ttsEnabled}
-          title={ttsEnabled ? 'Voice readout ON' : 'Voice readout OFF'}
+          title={ttsEnabled ? 'Read aloud ON' : 'Read answers aloud'}
         >
           {ttsEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
         </button>
       </div>
 
-      <p className="muted" style={{ marginTop: 0, marginBottom: 10 }}>
-        Answers strictly from stored ball-by-ball database facts. Every number is verified — questions outside the match data are refused honestly.
+      <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
+        Every answer is checked directly against the live ball-by-ball record — nothing invented, and off-topic questions get turned down plainly.
       </p>
 
-      <div className="chip-row" aria-label="Suggested questions">
+      <div className="chip-row" aria-label="Quick questions">
         {QUICK_PROMPTS.map((q) => (
           <button key={q} type="button" className="prompt-chip" onClick={() => ask(q)} disabled={loading}>
             {q}
@@ -141,41 +138,34 @@ export function AskTab({ onAskMatch }) {
       <div className="chat-window" style={{ height: 300 }} role="log" aria-live="polite">
         {history.length === 0 ? (
           <div className="empty-state" style={{ margin: 'auto' }}>
-            Tap a suggested question, type your own, or press the <strong>Mic</strong> button to ask with your voice.
+            Pick a quick question above, type your own, or tap the <strong>Mic</strong> to ask by voice.
           </div>
         ) : (
           history.map((item) => (
             <div key={item.id} className={`chat-msg ${item.role === 'user' ? 'mine' : ''}`}>
               <div className="chat-msg-head">
-                <strong>{item.role === 'user' ? 'You' : 'Krikbuzz Analyst'}</strong>
+                <strong>{item.role === 'user' ? 'You' : 'Stats Desk'}</strong>
                 {item.role === 'ai' && (
-                  <span
-                    className="ai-chip"
-                    style={
-                      item.refused
-                        ? { background: 'rgba(245,158,11,0.16)', color: '#fbbf24', borderColor: 'rgba(245,158,11,0.35)' }
-                        : undefined
-                    }
-                  >
-                    <ShieldCheck size={9} />
-                    {item.refused ? 'Refused · No hallucination' : `Grounded · ${item.source}`}
+                  <span className={`meta-chip ${item.refused ? 'gold' : 'ai'}`}>
+                    <ShieldCheck size={10} />
+                    {item.refused ? 'Out of scope' : `Verified · ${item.source}`}
                   </span>
                 )}
               </div>
               <div>{item.text}</div>
               {item.factsSummary && (
-                <div className="muted tabular" style={{ fontSize: '0.68rem', marginTop: 4 }}>
-                  Verified snapshot: {item.factsSummary.score} ({item.factsSummary.overs} ov, {item.factsSummary.totalBallsRecorded} balls)
+                <div className="mono muted tabular" style={{ fontSize: '0.64rem', marginTop: 5 }}>
+                  Snapshot: {item.factsSummary.score} ({item.factsSummary.overs} ov · {item.factsSummary.totalBallsRecorded} balls)
                 </div>
               )}
             </div>
           ))
         )}
-        {loading && <div className="muted" style={{ fontSize: '0.8rem' }}>Checking verified match stats…</div>}
+        {loading && <div className="muted" style={{ fontSize: '0.8rem' }}>Checking scorecard…</div>}
       </div>
 
       {voiceNote && (
-        <div className="muted" role="status" style={{ fontSize: '0.76rem', marginBottom: 8, color: 'var(--sky)' }}>
+        <div className="mono" role="status" style={{ fontSize: '0.72rem', marginBottom: 8, color: 'var(--team-bright)' }}>
           {voiceNote}
         </div>
       )}
@@ -203,12 +193,12 @@ export function AskTab({ onAskMatch }) {
           className={`icon-btn mic-btn ${listening ? 'recording' : ''}`}
           onClick={toggleVoice}
           aria-label={listening ? 'Stop voice input' : 'Ask with voice'}
-          title="Voice Ask the Match (en-IN)"
+          title="Voice input (en-IN)"
         >
           {listening ? <MicOff size={16} /> : <Mic size={16} />}
         </button>
         <button type="submit" className="btn btn-primary" disabled={loading || !question.trim()}>
-          <Send size={15} aria-hidden="true" />
+          <Send size={14} aria-hidden="true" />
           <span>Ask</span>
         </button>
       </form>

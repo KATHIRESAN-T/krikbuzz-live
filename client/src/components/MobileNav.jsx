@@ -1,11 +1,11 @@
-import { BarChart3, MessageSquare, Radio, Shield, Sparkles, Target } from 'lucide-react';
+import { BarChart3, HelpCircle, MessageSquare, Radio, Shield, Target } from 'lucide-react';
 
 export const TAB_ITEMS = [
-  { id: 'commentary', label: 'Live Feed', icon: Radio },
+  { id: 'commentary', label: 'Live', icon: Radio },
   { id: 'predict', label: 'Predict', icon: Target },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
-  { id: 'ask', label: 'Ask AI', icon: Sparkles },
-  { id: 'scorecard', label: 'Scorecard', icon: BarChart3 },
+  { id: 'ask', label: 'Ask', icon: HelpCircle },
+  { id: 'scorecard', label: 'Card', icon: BarChart3 },
 ];
 
 export function MobileNav({ activeTab, onChangeTab, isAdmin }) {
