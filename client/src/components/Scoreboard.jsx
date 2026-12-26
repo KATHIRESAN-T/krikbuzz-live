@@ -1,4 +1,5 @@
 import { MapPin, RefreshCw } from 'lucide-react';
+import { getThemeVars } from '../teamThemes.js';
 
 export function getBadgeClass(badge) {
   if (badge === 'W') return 'b-wicket';
@@ -9,7 +10,6 @@ export function getBadgeClass(badge) {
   return '';
 }
 
-// Precomputed radial offsets for the lightweight SIX spark burst (no runtime Math.random jank)
 const SPARKS = [
   { dx: '-150px', dy: '-75px', d: '0s' },
   { dx: '155px', dy: '-68px', d: '0.03s' },
@@ -39,18 +39,16 @@ export function Scoreboard({ scoreboard, lastSeq, eventFx, isPaused }) {
   const otherInnings = scoreboard.innings === 2 ? scoreboard.innings1 : null;
   const inn1Compact = scoreboard.innings1Score;
 
-  // Calculate visual chase completion percentage when chasing a target
   const isChasing = scoreboard.innings === 2 && scoreboard.target !== null && scoreboard.target > 0;
   const chasePct = isChasing
     ? Math.min(100, Math.max(0, Math.round((scoreboard.runs / scoreboard.target) * 100)))
     : 0;
 
-  // Count legal balls bowled in the current over to draw remaining hollow slot rings
   const thisOverBalls = scoreboard.thisOver || [];
   const legalInThisOver = thisOverBalls.filter((b) => b.isLegal !== false).length;
   const emptySlots = Math.max(0, 6 - legalInThisOver);
 
-  const fxType = eventFx?.kind || ''; // '' | 'four' | 'six' | 'wicket'
+  const fxType = eventFx?.kind || '';
   const fxLabel =
     fxType === 'six'
       ? 'MAXIMUM · SIX'
@@ -59,6 +57,17 @@ export function Scoreboard({ scoreboard, lastSeq, eventFx, isPaused }) {
         : fxType === 'wicket'
           ? 'OUT · WICKET'
           : '';
+
+  const batVars = getThemeVars(scoreboard.battingShort);
+  const bowlVars = getThemeVars(scoreboard.bowlingShort);
+
+  const winProb = scoreboard.winProbability || null;
+  const wpA = winProb?.teamA;
+  const wpB = winProb?.teamB;
+  const wpAVars = wpA ? getThemeVars(wpA.short) : batVars;
+  const wpBVars = wpB ? getThemeVars(wpB.short) : bowlVars;
+
+  const secondBowler = scoreboard.previousBowler;
 
   return (
     <section
@@ -131,6 +140,14 @@ export function Scoreboard({ scoreboard, lastSeq, eventFx, isPaused }) {
             <span className="rate-label">CRR</span>
             <span className="rate-value">{Number(scoreboard.runRate || 0).toFixed(2)}</span>
           </div>
+          {!isChasing && scoreboard.projectedScore !== undefined && scoreboard.projectedScore !== null && (
+            <div className="rate-box">
+              <span className="rate-label">Projected</span>
+              <span className="rate-value" style={{ color: 'var(--gold-bright)' }}>
+                {scoreboard.projectedScore}
+              </span>
+            </div>
+          )}
           {isChasing && (
             <>
               <div className="rate-box">
@@ -171,34 +188,84 @@ export function Scoreboard({ scoreboard, lastSeq, eventFx, isPaused }) {
         </div>
       )}
 
-      <div className="sb-players">
-        <div className="player-mini on-strike">
-          <span className="player-mini-name">
-            <span className="player-role-dot" aria-label="On strike" />
-            {scoreboard.striker?.name || 'Batter 1'}*
-          </span>
-          <span className="player-mini-stat">
-            {scoreboard.striker?.runs ?? 0}
-            <span className="player-mini-sub">({scoreboard.striker?.balls ?? 0})</span>
-          </span>
+      {/* Live Win Probability Bar (both teams' colors) */}
+      {wpA && wpB && (
+        <div className="win-prob-box" aria-label={`Win probability ${wpA.short} ${wpA.pct} percent, ${wpB.short} ${wpB.pct} percent`}>
+          <div className="win-prob-head">
+            <span className="wp-team" style={{ color: wpAVars['--team-bright'] }}>
+              {wpA.short} <strong>{wpA.pct}%</strong>
+            </span>
+            <span className="wp-title">Win Probability</span>
+            <span className="wp-team" style={{ color: wpBVars['--team-bright'] }}>
+              <strong>{wpB.pct}%</strong> {wpB.short}
+            </span>
+          </div>
+          <div className="win-prob-track">
+            <div
+              className="win-prob-seg"
+              style={{ width: `${wpA.pct}%`, background: wpAVars['--team'] }}
+            />
+            <div
+              className="win-prob-seg"
+              style={{ width: `${wpB.pct}%`, background: wpBVars['--team'] }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Clear 2-column Matchup Panel: Batting (stacked) vs Bowling (stacked), each in team colors */}
+      <div className="sb-matchup">
+        <div className="matchup-col" style={batVars}>
+          <div className="matchup-head">
+            <span className="matchup-dot" />
+            <span>Batting · {scoreboard.battingShort}</span>
+          </div>
+          <div className="matchup-row is-active">
+            <span className="player-mini-name">
+              <span className="player-role-dot" aria-label="On strike" />
+              {scoreboard.striker?.name || 'Batter 1'}*
+            </span>
+            <span className="player-mini-stat">
+              {scoreboard.striker?.runs ?? 0}
+              <span className="player-mini-sub">({scoreboard.striker?.balls ?? 0})</span>
+            </span>
+          </div>
+          <div className="matchup-row">
+            <span className="player-mini-name">{scoreboard.nonStriker?.name || 'Batter 2'}</span>
+            <span className="player-mini-stat">
+              {scoreboard.nonStriker?.runs ?? 0}
+              <span className="player-mini-sub">({scoreboard.nonStriker?.balls ?? 0})</span>
+            </span>
+          </div>
         </div>
 
-        <div className="player-mini">
-          <span className="player-mini-name">{scoreboard.nonStriker?.name || 'Batter 2'}</span>
-          <span className="player-mini-stat">
-            {scoreboard.nonStriker?.runs ?? 0}
-            <span className="player-mini-sub">({scoreboard.nonStriker?.balls ?? 0})</span>
-          </span>
-        </div>
-
-        <div className="player-mini">
-          <span className="player-mini-name" style={{ color: 'var(--team-bright)' }}>
-            {scoreboard.bowler?.name || 'Bowler'}
-          </span>
-          <span className="player-mini-stat">
-            {scoreboard.bowler?.wickets ?? 0}/{scoreboard.bowler?.runsConceded ?? 0}
-            <span className="player-mini-sub">({scoreboard.bowler?.overs ?? '0.0'})</span>
-          </span>
+        <div className="matchup-col" style={bowlVars}>
+          <div className="matchup-head">
+            <span className="matchup-dot" />
+            <span>Bowling · {scoreboard.bowlingShort}</span>
+          </div>
+          <div className="matchup-row is-active">
+            <span className="player-mini-name">
+              <span className="player-role-dot" aria-label="Current bowler" />
+              {scoreboard.bowler?.name || 'Bowler 1'}
+            </span>
+            <span className="player-mini-stat">
+              {scoreboard.bowler?.wickets ?? 0}/{scoreboard.bowler?.runsConceded ?? 0}
+              <span className="player-mini-sub">({scoreboard.bowler?.overs ?? '0.0'})</span>
+            </span>
+          </div>
+          {secondBowler && (
+            <div className="matchup-row">
+              <span className="player-mini-name muted-name">
+                {secondBowler.name}
+                {secondBowler.isPlaceholder && <span className="role-hint">next</span>}
+              </span>
+              <span className="player-mini-stat">
+                {secondBowler.wickets ?? 0}/{secondBowler.runsConceded ?? 0}
+                <span className="player-mini-sub">({secondBowler.overs ?? '0.0'})</span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

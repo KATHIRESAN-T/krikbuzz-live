@@ -337,6 +337,46 @@ export function computeInningsState(balls, battingTeam, bowlingTeam, totalOvers)
         ? lastCompletedOverObj.balls
         : [];
 
+  // Identify previous / secondary bowler so the bowling card shows 2 clean rows matching the batting card
+  const previousBowlerObj = [...bowlers].reverse().find((bw) => bw.name !== activeBowlerName) || null;
+  const fallbackSecondBowlerName =
+    bowlingTeam.bowlers.find((name) => name !== activeBowlerName) || bowlingTeam.bowlers[0];
+  const secondaryBowler = previousBowlerObj || {
+    name: fallbackSecondBowlerName,
+    legalBalls: 0,
+    overs: '0.0',
+    runsConceded: 0,
+    wickets: 0,
+    wides: 0,
+    noBalls: 0,
+    dots: 0,
+    economy: 0,
+    isPlaceholder: true,
+  };
+
+  // Squad players who have not batted yet
+  const battedSet = new Set(batters.map((b) => b.name));
+  const yetToBat = battingTeam.batters.filter((name) => !battedSet.has(name));
+
+  // Cumulative progression points (per over end + current partial over) for Worm Comparison chart
+  const progression = [{ over: 0, overFloat: 0, overLabel: '0.0', runs: 0, wickets: 0, cumWickets: 0 }];
+  let cumRuns = 0;
+  let cumWkts = 0;
+  for (const ov of Array.from(oversMap.values()).sort((a, b) => a.over - b.over)) {
+    cumRuns += ov.runs;
+    cumWkts += ov.wickets;
+    const prevOvers = ov.over - 1;
+    const overFloat = Number((prevOvers + ov.legalBalls / 6).toFixed(2));
+    progression.push({
+      over: ov.over,
+      overFloat,
+      overLabel: formatOvers(prevOvers * 6 + ov.legalBalls),
+      runs: cumRuns,
+      wickets: ov.wickets,
+      cumWickets: cumWkts,
+    });
+  }
+
   return {
     battingTeam: battingTeam.name,
     battingShort: battingTeam.shortName,
@@ -369,19 +409,107 @@ export function computeInningsState(balls, battingTeam, bowlingTeam, totalOvers)
       dots: 0,
       economy: 0,
     },
+    previousBowler: secondaryBowler,
     partnership: {
       runs: partnershipRuns,
       balls: partnershipBalls,
     },
     extras,
     batters,
+    yetToBat,
     bowlers,
     fallOfWickets,
     overSummaries: Array.from(oversMap.values()).sort((a, b) => a.over - b.over),
+    progression,
     thisOver: displayThisOver,
     totalBallsBowled: balls.length,
     fours: batters.reduce((acc, b) => acc + b.fours, 0),
     sixes: batters.reduce((acc, b) => acc + b.sixes, 0),
+  };
+}
+
+/**
+ * Projected final innings total (used in 1st innings).
+ */
+export function computeProjectedScore(runs, wickets, legalBalls, totalOvers) {
+  const safeOvers = Math.max(1, Number(totalOvers) || 5);
+  const parTotal = Math.round(safeOvers * 9.8);
+  if (!legalBalls || legalBalls <= 0) {
+    return { projected: parTotal, atCurrentRate: 0, par: parTotal };
+  }
+  const crr = (runs * 6) / legalBalls;
+  const atCurrentRate = Math.max(runs, Math.round(crr * safeOvers));
+  const remOvers = Math.max(0, safeOvers - legalBalls / 6);
+  // Wickets lost gently temper remaining run projection (0-1 wickets ~full pace)
+  const wicketFactor = Math.pow(0.93, Math.max(0, wickets - 1));
+  const projected = Math.max(runs, Math.round(runs + crr * remOvers * wicketFactor));
+  return { projected, atCurrentRate, par: parTotal };
+}
+
+/**
+ * Live win probability split strictly derived from current match state (no guessing).
+ */
+export function computeWinProbability({
+  innings,
+  status,
+  winnerText,
+  teamA,
+  teamB,
+  inn1,
+  inn2,
+  totalOvers,
+  target,
+  runsNeeded,
+  ballsRemaining,
+}) {
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+  if (status === 'completed' && winnerText) {
+    if (/tied/i.test(winnerText)) {
+      return { teamA: { short: teamA.shortName, pct: 50 }, teamB: { short: teamB.shortName, pct: 50 } };
+    }
+    if (winnerText.startsWith(teamA.name) || winnerText.startsWith(teamA.shortName)) {
+      return { teamA: { short: teamA.shortName, pct: 100 }, teamB: { short: teamB.shortName, pct: 0 } };
+    }
+    return { teamA: { short: teamA.shortName, pct: 0 }, teamB: { short: teamB.shortName, pct: 100 } };
+  }
+
+  const par = totalOvers * 9.8;
+
+  if (innings === 1 || status === 'break') {
+    const proj =
+      status === 'break' || inn1.inningsComplete
+        ? inn1.runs
+        : computeProjectedScore(inn1.runs, inn1.wickets, inn1.legalBalls, totalOvers).projected;
+    const diff = proj - par + (3 - inn1.wickets) * 1.4;
+    const teamAPct = clamp(Math.round(100 / (1 + Math.exp(-(diff * 0.13)))), 15, 85);
+    return {
+      teamA: { short: teamA.shortName, pct: teamAPct },
+      teamB: { short: teamB.shortName, pct: 100 - teamAPct },
+    };
+  }
+
+  // Innings 2 chase
+  if (target !== null && runsNeeded <= 0) {
+    return { teamA: { short: teamA.shortName, pct: 0 }, teamB: { short: teamB.shortName, pct: 100 } };
+  }
+  if (ballsRemaining <= 0 || inn2.wickets >= 10) {
+    if (runsNeeded === 1) {
+      return { teamA: { short: teamA.shortName, pct: 50 }, teamB: { short: teamB.shortName, pct: 50 } };
+    }
+    return { teamA: { short: teamA.shortName, pct: 100 }, teamB: { short: teamB.shortName, pct: 0 } };
+  }
+
+  const wktsLeft = Math.max(0, 10 - inn2.wickets);
+  const resourceFactor = Math.min(1.15, 0.42 + wktsLeft * 0.08);
+  const crrFactor = inn2.legalBalls >= 3 ? Math.min(1.3, Math.max(0.7, inn2.runRate / 9.8)) : 1.0;
+  const expectedRemaining = (ballsRemaining / 6) * 9.8 * resourceFactor * (0.6 + 0.4 * crrFactor);
+  const margin = expectedRemaining - runsNeeded;
+  const scale = Math.max(4, Math.sqrt(Math.max(1, ballsRemaining)) * 1.45);
+  const teamBPct = clamp(Math.round(100 / (1 + Math.exp(-margin / scale))), 2, 98);
+  return {
+    teamA: { short: teamA.shortName, pct: 100 - teamBPct },
+    teamB: { short: teamB.shortName, pct: teamBPct },
   };
 }
 
@@ -472,6 +600,23 @@ export function computeMatchScoreboard(matchRow, cycleBalls) {
 
   const strikerStats = currentInnings.batters.find((b) => b.name === currentInnings.strikerName) || currentInnings.striker;
   const nonStrikerStats = currentInnings.batters.find((b) => b.name === currentInnings.nonStrikerName) || currentInnings.nonStriker;
+  const projInfo =
+    inningsNum === 1
+      ? computeProjectedScore(inn1.runs, inn1.wickets, inn1.legalBalls, totalOvers)
+      : { projected: inn1.runs, atCurrentRate: inn1.runs, par: Math.round(totalOvers * 9.8) };
+  const winProbability = computeWinProbability({
+    innings: inningsNum,
+    status: matchRow.status,
+    winnerText: matchRow.winner_text,
+    teamA,
+    teamB,
+    inn1,
+    inn2,
+    totalOvers,
+    target,
+    runsNeeded,
+    ballsRemaining,
+  });
 
   return {
     matchId: matchRow.id,
@@ -493,6 +638,9 @@ export function computeMatchScoreboard(matchRow, cycleBalls) {
     legalBalls: currentInnings.legalBalls,
     overs: currentInnings.overs,
     runRate: currentInnings.runRate,
+    projectedScore: projInfo.projected,
+    atCurrentRate: projInfo.atCurrentRate,
+    winProbability,
     target,
     runsNeeded,
     ballsRemaining,
@@ -504,6 +652,7 @@ export function computeMatchScoreboard(matchRow, cycleBalls) {
     striker: { ...strikerStats, onStrike: true },
     nonStriker: { ...nonStrikerStats, onStrike: false },
     bowler: currentInnings.bowler,
+    previousBowler: currentInnings.previousBowler,
     partnership: currentInnings.partnership,
     extras: currentInnings.extras,
     thisOver: currentInnings.thisOver,
@@ -522,9 +671,11 @@ export function computeMatchScoreboard(matchRow, cycleBalls) {
       sixes: inn1.sixes,
       extras: inn1.extras,
       batters: inn1.batters,
+      yetToBat: inn1.yetToBat,
       bowlers: inn1.bowlers,
       fallOfWickets: inn1.fallOfWickets,
       overSummaries: inn1.overSummaries,
+      progression: inn1.progression,
     },
     innings2: {
       battingTeam: inn2.battingTeam,
@@ -540,9 +691,11 @@ export function computeMatchScoreboard(matchRow, cycleBalls) {
       sixes: inn2.sixes,
       extras: inn2.extras,
       batters: inn2.batters,
+      yetToBat: inn2.yetToBat,
       bowlers: inn2.bowlers,
       fallOfWickets: inn2.fallOfWickets,
       overSummaries: inn2.overSummaries,
+      progression: inn2.progression,
     },
   };
 }
@@ -565,6 +718,9 @@ export function compactScoreboard(sb) {
     overs: sb.overs,
     totalOvers: sb.totalOvers,
     runRate: sb.runRate,
+    projectedScore: sb.projectedScore,
+    atCurrentRate: sb.atCurrentRate,
+    winProbability: sb.winProbability,
     target: sb.target,
     runsNeeded: sb.runsNeeded,
     ballsRemaining: sb.ballsRemaining,
@@ -576,6 +732,7 @@ export function compactScoreboard(sb) {
     striker: sb.striker,
     nonStriker: sb.nonStriker,
     bowler: sb.bowler,
+    previousBowler: sb.previousBowler,
     partnership: sb.partnership,
     thisOver: sb.thisOver,
     recentBalls: sb.recentBalls,
@@ -655,6 +812,8 @@ export function buildMatchFacts(scoreboard, cycleBalls, leaderboard = []) {
     overs: scoreboard.overs,
     legalBalls: scoreboard.legalBalls,
     runRate: scoreboard.runRate,
+    projectedScore: scoreboard.projectedScore,
+    winProbability: scoreboard.winProbability,
     battingTeam: scoreboard.battingTeam,
     battingShort: scoreboard.battingShort,
     bowlingTeam: scoreboard.bowlingTeam,
@@ -666,6 +825,7 @@ export function buildMatchFacts(scoreboard, cycleBalls, leaderboard = []) {
     striker: scoreboard.striker,
     nonStriker: scoreboard.nonStriker,
     bowler: scoreboard.bowler,
+    previousBowler: scoreboard.previousBowler,
     partnership: scoreboard.partnership,
     innings1: {
       team: scoreboard.innings1.battingTeam,
@@ -678,6 +838,7 @@ export function buildMatchFacts(scoreboard, cycleBalls, leaderboard = []) {
       fours: scoreboard.innings1.fours,
       sixes: scoreboard.innings1.sixes,
       extras: scoreboard.innings1.extras,
+      yetToBat: scoreboard.innings1.yetToBat,
       fallOfWickets: scoreboard.innings1.fallOfWickets,
       oversList: scoreboard.innings1.overSummaries.map((o) => ({ over: o.over, runs: o.runs, wickets: o.wickets, bowler: o.bowler })),
     },
@@ -692,6 +853,7 @@ export function buildMatchFacts(scoreboard, cycleBalls, leaderboard = []) {
       fours: scoreboard.innings2.fours,
       sixes: scoreboard.innings2.sixes,
       extras: scoreboard.innings2.extras,
+      yetToBat: scoreboard.innings2.yetToBat,
       fallOfWickets: scoreboard.innings2.fallOfWickets,
       oversList: scoreboard.innings2.overSummaries.map((o) => ({ over: o.over, runs: o.runs, wickets: o.wickets, bowler: o.bowler })),
     },

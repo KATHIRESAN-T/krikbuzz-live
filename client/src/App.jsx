@@ -437,10 +437,10 @@ export default function App() {
     setSfxEnabled((prev) => {
       const next = !prev;
       if (next) {
-        playMatchSound('four');
-        pushToast('Stadium sound effects ON (4 / 6 / W)', 'success');
+        playMatchSound('six');
+        pushToast('Stadium crowd SFX ON (4 / 6 / W cheers & gasps)', 'success');
       } else {
-        pushToast('Sound effects muted.', 'info');
+        pushToast('Crowd sound effects muted.', 'info');
       }
       return next;
     });

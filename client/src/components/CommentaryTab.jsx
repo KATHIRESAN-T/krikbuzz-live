@@ -45,7 +45,7 @@ export function CommentaryTab({ balls, summaries, leaderboard }) {
             First ball coming right up — commentary updates live as deliveries come in.
           </div>
         ) : (
-          <div className="ball-list" role="feed" aria-label="Ball by ball updates">
+          <div className="ball-list ball-list-scroll" role="feed" aria-label="Ball by ball updates">
             {ordered.map((ball) => {
               const badge = formatBallBadge(ball);
               const itemClass = ball.isWicket

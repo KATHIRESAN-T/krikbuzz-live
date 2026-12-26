@@ -91,8 +91,8 @@ const OUT_OF_SCOPE_PATTERNS = [
   /\b(wife|husband|girlfriend|boyfriend|family|married|kids|children|age|birthday|born|height|weight|religion)\b/i,
   /\b(career|lifetime|all[- ]time|world cup|ipl \d{4}|last year|next year|history|ranking|icc|test match|odi)\b/i,
   /\b(pitch report|toss winner|umpire|referee|commentator|attendance|crowd size|capacity|broadcast|tv channel|sponsor)\b/i,
-  /\b(who will win|predict who|bet|odds|stock|crypto|bitcoin|election|president|prime minister|movie|recipe|write code|python|javascript)\b/i,
-  /\b(injury history|fitness test|coach|captaincy record|head to head|win probability)\b/i,
+  /\b(bet|betting|odds|stock|crypto|bitcoin|election|president|prime minister|movie|recipe|write code|python|javascript)\b/i,
+  /\b(injury history|fitness test|coach|captaincy record|head to head)\b/i,
 ];
 
 export function isOutOfScopeQuestion(question) {

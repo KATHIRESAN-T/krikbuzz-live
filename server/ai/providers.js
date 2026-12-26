@@ -2,7 +2,9 @@ import { config } from '../config.js';
 
 let activeGeminiModel = config.ai.geminiModel;
 let geminiModelDiscoveryPromise = null;
-let geminiCooldownUntil = 0;
+let geminiBgCooldownUntil = 0; // Background commentary cooldown (preserves quota for user Q&A!)
+let geminiHighCooldownUntil = 0; // Only triggered if a high-priority Ask/Moderation call itself hits 429
+let lastBgCallAt = 0;
 let disableThinkingConfig = false;
 
 /**
@@ -85,12 +87,21 @@ async function callGeminiOnce(model, { systemPrompt, userPrompt, maxTokens, temp
  * Supports Gemini (with auto-discovery fallback on 404 + 429 cooldown), Groq, and OpenRouter.
  * Returns { text, provider } or null if no provider is configured or the call fails.
  */
-export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, temperature = 0.2 }) {
+export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, temperature = 0.2, priority = 'normal', timeoutMs = null }) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), config.ai.timeoutMs);
+  const effectiveTimeout = timeoutMs || (priority === 'high' ? Math.max(6000, config.ai.timeoutMs) : config.ai.timeoutMs);
+  const timeout = setTimeout(() => controller.abort(), effectiveTimeout);
 
   try {
-    if (config.ai.geminiApiKey && Date.now() >= geminiCooldownUntil) {
+    const now = Date.now();
+    const isHigh = priority === 'high';
+    const isBg = priority === 'low';
+    const blocked = isHigh ? now < geminiHighCooldownUntil : now < geminiBgCooldownUntil;
+    // Pace low-priority ball commentary gently so Ask the Match keeps ample Gemini RPM quota
+    const bgThrottled = isBg && now - lastBgCallAt < 5000;
+
+    if (config.ai.geminiApiKey && !blocked && !bgThrottled) {
+      if (isBg) lastBgCallAt = now;
       let res = await callGeminiOnce(activeGeminiModel, {
         systemPrompt,
         userPrompt,
@@ -124,14 +135,20 @@ export async function callLlm({ systemPrompt, userPrompt, maxTokens = 160, tempe
       }
 
       if (res.status === 429) {
-        geminiCooldownUntil = Date.now() + 30_000;
-        console.warn(`[ai:gemini] HTTP 429 rate-limited on ${activeGeminiModel}; cooling down 30s (fallback active)`);
+        if (isHigh) {
+          geminiHighCooldownUntil = Date.now() + 8_000;
+          geminiBgCooldownUntil = Date.now() + 45_000;
+        } else {
+          geminiBgCooldownUntil = Date.now() + 40_000;
+        }
+        console.warn(`[ai:gemini] HTTP 429 (${priority}) on ${activeGeminiModel}; cooling down gracefully`);
         return null;
       }
 
       if (!res.ok) {
         console.warn(`[ai:gemini] HTTP ${res.status} for model ${activeGeminiModel}`);
-        geminiCooldownUntil = Date.now() + (res.status === 404 ? 60_000 : 10_000);
+        if (isHigh) geminiHighCooldownUntil = Date.now() + 5_000;
+        else geminiBgCooldownUntil = Date.now() + (res.status === 404 ? 60_000 : 12_000);
         return null;
       }
 

@@ -3,11 +3,11 @@ import { Mic, MicOff, Send, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 
 const QUICK_PROMPTS = [
   'Who is the top scorer?',
-  'Who took the most wickets?',
-  'Current run rate & target?',
-  'How many sixes and fours?',
-  'What happened last ball?',
-  'What is the weather at the stadium?',
+  'Who has the higher win probability?',
+  'Projected score & required rate?',
+  'Compare both innings stats',
+  'Who is yet to bat?',
+  'Intha match la yaaru top scorer?',
 ];
 
 export function AskTab({ onAskMatch }) {
@@ -124,7 +124,7 @@ export function AskTab({ onAskMatch }) {
       </div>
 
       <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
-        Every answer is checked directly against the live ball-by-ball record — nothing invented, and off-topic questions get turned down plainly.
+        Ask anything about this match, players, comparisons, win %, projected score, or squad — in English, Tanglish, Tamil, or Hindi. Every stat is checked against live match data.
       </p>
 
       <div className="chip-row" aria-label="Quick questions">
@@ -183,7 +183,7 @@ export function AskTab({ onAskMatch }) {
           className="text-input"
           type="text"
           maxLength={300}
-          placeholder="Ask e.g. Who is the top scorer?"
+          placeholder="Ask anything in any language (e.g. Kohli stats / Yaaru win?)…"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           disabled={loading}

@@ -5,6 +5,8 @@ import {
   calcRunRate,
   computeInningsState,
   computeMatchScoreboard,
+  computeProjectedScore,
+  computeWinProbability,
   formatOvers,
   getRunsBucket,
   scorePredictionBucket,
@@ -117,5 +119,42 @@ describe('Cricket scoring engine', () => {
     const facts = buildMatchFacts(sb, balls, []);
     assert.equal(facts.topScorers.length, 2);
     assert.equal(facts.topScorers[0].runs, 5);
+  });
+
+  it('computes yetToBat squad, progression points, projected score, and win probability', () => {
+    const teamA = SEEDED_MATCHES[0].teamA;
+    const teamB = SEEDED_MATCHES[0].teamB;
+    const balls = [
+      { seq: 1, innings: 1, over: 1, overLabel: '0.1', batter: teamA.batters[0], bowler: teamB.bowlers[0], batterRuns: 6, extraRuns: 0, runs: 6, extraType: null, isLegal: true, isWicket: false },
+      { seq: 2, innings: 1, over: 1, overLabel: '0.2', batter: teamA.batters[0], bowler: teamB.bowlers[0], batterRuns: 4, extraRuns: 0, runs: 4, extraType: null, isLegal: true, isWicket: false },
+      { seq: 3, innings: 1, over: 1, overLabel: '0.3', batter: teamA.batters[0], bowler: teamB.bowlers[0], batterRuns: 0, extraRuns: 0, runs: 0, extraType: null, isLegal: true, isWicket: true, wicketType: 'bowled', dismissedBatter: teamA.batters[0] },
+    ];
+    const inn1 = computeInningsState(balls, teamA, teamB, 5);
+    assert.equal(inn1.yetToBat.length, teamA.batters.length - 3); // Rohit, Kohli, SKY have batted/entered
+    assert.equal(inn1.yetToBat.includes('Hardik Pandya'), true);
+    assert.equal(inn1.yetToBat.includes('Rohit Sharma'), false);
+    assert.equal(inn1.progression.length, 2);
+    assert.equal(inn1.progression[1].runs, 10);
+    assert.equal(inn1.progression[1].wickets, 1);
+
+    const proj = computeProjectedScore(24, 1, 12, 5);
+    assert.equal(proj.projected, 60);
+
+    const inn2 = computeInningsState([], teamB, teamA, 5);
+    const wp = computeWinProbability({
+      innings: 2,
+      status: 'live',
+      winnerText: null,
+      teamA,
+      teamB,
+      inn1,
+      inn2,
+      totalOvers: 5,
+      target: 11,
+      runsNeeded: 11,
+      ballsRemaining: 30,
+    });
+    assert.equal(wp.teamA.pct + wp.teamB.pct, 100);
+    assert.ok(wp.teamB.pct > wp.teamA.pct); // Easy chase: 11 off 30
   });
 });

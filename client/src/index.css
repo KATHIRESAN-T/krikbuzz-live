@@ -1017,41 +1017,246 @@ button {
   color: var(--ink-muted);
 }
 
-/* Live Players Grid */
-.sb-players {
+/* Win Probability Dual-Team Bar */
+.win-prob-box {
   position: relative;
   z-index: 2;
-  margin-top: 14px;
-  padding-top: 13px;
-  border-top: 1px solid var(--line);
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-
-@media (min-width: 680px) {
-  .sb-players {
-    grid-template-columns: 1fr 1fr 1fr;
-  }
-}
-
-.player-mini {
-  background: rgba(9, 12, 17, 0.48);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  margin-top: 11px;
   padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(9, 12, 17, 0.45);
+  border: 1px solid var(--line);
+}
+
+.win-prob-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.82rem;
+  font-size: 0.74rem;
+  margin-bottom: 6px;
 }
 
-.player-mini.on-strike {
+.wp-title {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.wp-team {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.win-prob-track {
+  display: flex;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  gap: 2px;
+}
+
+.win-prob-seg {
+  height: 100%;
+  transition: width 0.55s var(--ease-out);
+}
+
+/* 2-Column Matchup Panel: Batting (stacked) vs Bowling (stacked), each in team colors */
+.sb-matchup {
+  position: relative;
+  z-index: 2;
+  margin-top: 13px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 680px) {
+  .sb-matchup {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+}
+
+.matchup-col {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--team-border);
+  background: linear-gradient(135deg, var(--team-soft), rgba(9, 12, 17, 0.68) 65%);
+  padding: 9px 11px 10px;
+  display: grid;
+  gap: 6px;
+  box-shadow: inset 3px 0 0 var(--team);
+}
+
+.matchup-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--team-bright);
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.matchup-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--team);
+  box-shadow: 0 0 8px var(--team);
+}
+
+.matchup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(9, 12, 17, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 0.83rem;
+}
+
+.matchup-row.is-active {
   border-color: var(--team-border);
-  box-shadow: inset 2px 0 0 var(--team);
+  background: rgba(9, 12, 17, 0.65);
 }
 
+.muted-name {
+  color: var(--ink-dim);
+}
+
+.role-hint {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-muted);
+  margin-left: 4px;
+}
+
+/* Scrollable Ball-by-Ball Feed */
+.ball-list-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 6px;
+  overscroll-behavior: contain;
+}
+
+/* Yet to Bat Squad Box */
+.yet-to-bat-box {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: rgba(9, 12, 17, 0.42);
+}
+
+.yet-to-bat-label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin-bottom: 7px;
+}
+
+.squad-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.squad-chip {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-dim);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--line-strong);
+}
+
+/* Detailed Charts Grid (Manhattan + Comparison Worm) */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+@media (min-width: 920px) {
+  .charts-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.chart-panel {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(9, 12, 17, 0.42);
+  padding: 14px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chart-head h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.64rem;
+  color: var(--ink-dim);
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chart-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.chart-scroll {
+  overflow-x: auto;
+}
+
+/* Live Players Grid (retained utility classes) */
 .player-mini-name {
   font-weight: 600;
   display: flex;

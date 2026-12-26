@@ -33,6 +33,7 @@ describe('AI anti-hallucination & moderation guardrails', () => {
     assert.equal(isOutOfScopeQuestion('Who won the 2011 World Cup?'), true);
     assert.equal(isOutOfScopeQuestion('Who is the top scorer?'), false);
     assert.equal(isOutOfScopeQuestion('What is the current run rate?'), false);
+    assert.equal(isOutOfScopeQuestion('What is the win probability?'), false);
   });
 
   it('blocks abuse/slurs/threats while allowing normal cricket excitement', () => {
